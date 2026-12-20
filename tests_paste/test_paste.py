@@ -12,6 +12,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1] / "OpenFill" / "openfill-photocraft-0.2.7"
 sys.path.insert(0, str(ROOT))
@@ -71,6 +72,11 @@ class SourceGuardTest(unittest.TestCase):
     def test_layout_shortcut_still_generates_paste(self) -> None:
         self.assertIn('"\\x16": "<<Paste>>"', self.ui_src)
 
+    def test_layout_shortcut_covers_select_all(self) -> None:
+        self.assertIn('t.bind("<KeyPress>", self._layout_shortcut', self.ui_src)
+        self.assertIn('event.char == "\\x01"', self.ui_src)
+        self.assertIn('tag_add("sel", "1.0", "end-1c")', self.ui_src)
+
     def test_bar_wires_empty_hint(self) -> None:
         self.assertIn("on_empty_paste=self._paste_empty_hint", self.bar_src)
         self.assertIn("def _paste_empty_hint", self.bar_src)
@@ -124,6 +130,27 @@ class LiveTkTest(unittest.TestCase):
         self.root.update()
         self.assertEqual(self.box.get(), "Тест вставки: hello 42")
         self.assertEqual(self.hints, [])
+
+    # sorts LAST on purpose: <<Copy>> makes the Text widget the X selection
+    # owner, and the xwayland-satellite proxy keeps serving that stale owner
+    # to later X-side reads, so any test after a copy would read stale text
+    def test_zz_ctrl_a_selects_all_then_copies(self) -> None:
+        self._copy("будущее")
+        self.box._paste(None)
+        self.root.update()
+        # event_generate cannot carry -char, so drive the bound handler the
+        # way <KeyPress> would: control state + the layout-independent char
+        self.box._layout_shortcut(SimpleNamespace(state=0x4, char="\x01"))
+        self.root.update()
+        sel = [str(i) for i in self.box.text.tag_ranges("sel")]
+        self.assertEqual(sel, ["1.0", self.box.text.index("end-1c")])
+        self.box.text.event_generate("<<Copy>>")
+        self.root.update()
+        # read the X clipboard natively: after <<Copy>> the owner is the Text
+        # widget itself, and it only offers X targets (TK_WINDOW/UTF8_STRING),
+        # which wl-paste -t text/plain does not match (and sometimes hangs on)
+        out = self.root.selection_get(selection="CLIPBOARD")
+        self.assertEqual(out, "будущее")
 
     def test_image_only_clipboard_hints(self) -> None:
         # a 1x1 png: the owner offers image/png only

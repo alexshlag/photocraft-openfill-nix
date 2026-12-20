@@ -1051,10 +1051,18 @@ class PromptBox(tk.Canvas):
             self._show_placeholder()
 
     def _layout_shortcut(self, event) -> str | None:
-        """Ctrl+C/V with any keyboard layout (e.g. Russian): match the layout-
-        independent control character in ``event.char``, not a Latin keysym."""
+        """Ctrl+C/V/A with any keyboard layout (e.g. Russian): match the layout-
+        independent control character in ``event.char``, not a Latin keysym.
+        Ctrl+A has no virtual event of its own — Tk's ``<Control-a>`` is the
+        emacs "beginning of line" binding — so the selection is applied here
+        and ``break`` stops that binding."""
         if not event.state & 0x4:  # Control
             return None
+        if event.char == "\x01":  # A: select everything
+            self.text.tag_add("sel", "1.0", "end-1c")
+            self.text.mark_set("insert", "end-1c")
+            self.text.see("insert")
+            return "break"
         action = {
             "\x03": "<<Copy>>",   # C
             "\x16": "<<Paste>>",  # V

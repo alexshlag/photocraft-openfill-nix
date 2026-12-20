@@ -1,6 +1,6 @@
 # 05 — Ctrl+A в промпте не выделяет весь текст
 
-Status: ready-for-agent
+Status: done
 
 ## Symptom (user, 2026-12-20)
 
@@ -27,3 +27,14 @@ emacs-биндинг не сработал. Раскладко-независи�
 
 - Ctrl+A выделяет весь промпт при любой раскладке.
 - Выделение копируется Ctrl+C (парная проверка).
+## Fix + verification (2026-12-20)
+
+- `ui.py::_layout_shortcut`: ветка `event.char == "\x01"` → `tag_add("sel","1.0","end-1c")`,
+  insert на end-1c, `return "break"` (гасит emacs-биндинг `<Control-a>`).
+- Тесты tests_paste: source-guard (биндинг <KeyPress> + \x01 + tag_add) и live
+  `test_zz_ctrl_a_selects_all_then_copies` (сортируется последней намеренно:
+  `<<Copy>>` делает Text-виджет X-владельцем selection'а, и xwayland-satellite
+  отдаёт этого владельца следующим X-side чтениям → стaryj текст; wl-paste
+  добавляет trailing \n). 14/14.
+- Живьём: фокус бокса, `xdotool key ctrl+a` → весь текст «fva» выделен
+  (screenshot 21-10-41).
