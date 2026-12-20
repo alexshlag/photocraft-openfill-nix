@@ -18,6 +18,8 @@ import io
 import itertools
 import math
 import re
+import shutil
+import subprocess
 import sys
 import tkinter as tk
 from collections.abc import Callable, Sequence
@@ -883,6 +885,43 @@ class Field(tk.Canvas):
             self._show_placeholder()
 
 
+def clipboard_text(
+    get_clipboard: Callable[[], str], fallback: Callable[[], str] | None = None
+) -> str:
+    """CLIPBOARD text via Tk, with an external reader as a fallback.
+
+    Tk's selection get only understands text targets: a clipboard whose owner
+    offers only an image (a screenshot copied moments ago) raises TclError or
+    yields nothing, and the built-in ``<<Paste>>`` fails in silence. The
+    fallback (wl-paste) asks the Wayland side directly, so the panel can say
+    "no text" instead of doing nothing.
+    """
+    for source in (get_clipboard, fallback):
+        if source is None:
+            continue
+        try:
+            value = source()
+        except Exception:
+            continue
+        if value:
+            return value
+    return ""
+
+
+def _wl_paste_text() -> str:
+    """Plain text from the Wayland clipboard, or "" (Windows/macOS: no wl-paste)."""
+    exe = shutil.which("wl-paste")
+    if not exe:
+        return ""
+    try:
+        out = subprocess.run(
+            [exe, "-t", "text/plain", "-n"], capture_output=True, text=True, timeout=3
+        )
+    except Exception:
+        return ""
+    return out.stdout if out.returncode == 0 else ""
+
+
 class PromptBox(tk.Canvas):
     """The prompt: three lines, PANEL fill, 1 px LINE border, a grey placeholder inside.
 
@@ -894,6 +933,7 @@ class PromptBox(tk.Canvas):
         parent: tk.Misc,
         on_submit: Callable[[], Any],
         on_recall: Callable[[int], Any],
+        on_empty_paste: Callable[[], Any] | None = None,
         width: int = CW,
         height: int | None = None,
         bg: str = BG,
@@ -928,6 +968,7 @@ class PromptBox(tk.Canvas):
         self.showing_placeholder = False
         self._focused = False
         self.on_submit, self.on_recall = on_submit, on_recall
+        self.on_empty_paste = on_empty_paste
         t = self.text
         t.bind("<FocusIn>", lambda _e: self._focus(True), add="+")
         t.bind("<FocusOut>", lambda _e: self._focus(False), add="+")
@@ -938,7 +979,7 @@ class PromptBox(tk.Canvas):
         t.bind("<Down>", lambda _e: self._arrow(-1))
         t.bind("<KeyPress>", self._key, add="+")
         t.bind("<KeyPress>", self._layout_shortcut, add="+")
-        t.bind("<<Paste>>", lambda _e: self._clear_placeholder(), add="+")
+        t.bind("<<Paste>>", self._paste)
         t.bind("<Button-1>", self._click, add="+")
         t.bind("<Tab>", lambda _e: (t.tk_focusNext().focus_set(), "break")[1])
         self.bind("<Button-1>", lambda _e: t.focus_force())
@@ -1021,6 +1062,20 @@ class PromptBox(tk.Canvas):
         if not action:
             return None
         self.text.event_generate(action)
+        return "break"
+
+    def _paste(self, _event) -> str:
+        """``<<Paste>>`` that survives an image-only clipboard: Tk's selection get
+        fails in silence there, so fall back to wl-paste, and if the clipboard
+        holds no text at all, say so instead of doing nothing."""
+        self._clear_placeholder()
+        value = clipboard_text(
+            lambda: self.text.selection_get(selection="CLIPBOARD"), _wl_paste_text
+        )
+        if value:
+            self.text.insert("insert", value)
+        elif self.on_empty_paste is not None:
+            self.on_empty_paste()
         return "break"
 
     def get(self) -> str:

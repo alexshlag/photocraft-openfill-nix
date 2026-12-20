@@ -42,8 +42,38 @@ ComfyUI (nix-пакет, модуль `~/.config/nixos/home/programs/comfyui`,
 - Backend стартует за ~5 с, warm-up ok, device cuda:0 RTX 4060 Ti.
 
 Осталось проверить/сузить:
-- Что именно не работает у юзера («приложение с ним не работает»): порт-коллизия?
-  второй ComfyUI (nix-пакет `comfyui` из home/programs/comfyui vs ComfyUI-Installs)?
-  какие модели неunderstood? → см. тикет 02.
+- Что именно не работает у юзера: см. User clarification ниже.
 - «Stopped: Generate restarts it» в панели = штатный idle-shutdown supervisor'а
   (idle-minutes 20), НЕ поломка.
+
+## User clarification (2026-12-20)
+
+- **Системный ComfyUI** — nix-пакет из `home/programs/comfyui/` (python314 wheels,
+  store `comfyui-0.45.4`), wrapper-бинарь с `--base-directory=~/.local/share/comfyui
+  --listen 127.0.0.1 --port 8188 --enable-manager`; systemd **user unit** `comfyui`
+  (не автозапуск). Данные — `~/.local/share/comfyui/` (91 GB моделей).
+- **`~/ComfyUI-Installs/` (21 GB)** — ДРУГАЯ установка: скачана самим OpenFill как
+  зависимость; `comfy_dir` в `~/.config/openfill-photocraft/openfill/config.json`
+  указывает на `~/ComfyUI-Installs/ComfyUI/ComfyUI`, supervisor запускает её `.venv`.
+  **Цель: выбраться от неё.**
+- **`~/ComfyUI-Shared/` (128 KB, пустые models/)** — тоже след зависимости,
+  подключён в `shared-model-paths.yaml` как `openfill_shared_3`. **Тоже сносим.**
+- В настройках OpenFill путь к папке с comfyui нужен, чтобы плагин управлял
+  состоянием comfyui — но сейчас он управляет ЧУЖОЙ установкой.
+
+## OpenFill side (config.json, 2026-12-20)
+
+`comfy_dir: ~/ComfyUI-Installs/ComfyUI/ComfyUI`; `shared_models:` список путей
+(включая ComfyUI-Shared); `idle_timeout_minutes: 20`; `autostart: true`.
+
+## Что исследовать для фикса
+
+1. `openfill/supervisor.py` + `comfy_setup`: как выбирается python/main/cwd;
+   можно ли указать nix-store ComfyUI (main.py в store, python314 с env-обвязкой
+   wrapper'а) — или лучше режим «attach к уже запущенному серверу» (user unit
+   `systemctl --user start comfyui`, OpenFill ходит на 127.0.0.1:8188 без своего
+   supervisor'а)?
+2. После переключения: удалить `~/ComfyUI-Installs/` и `~/ComfyUI-Shared/`,
+   почистить `shared_models`/`shared-model-paths.yaml` от ссылок на них.
+3. Порт-коллизия: OpenFill-свой backend и user unit слушают один 8188 — выбрать
+   одного владельца порта.

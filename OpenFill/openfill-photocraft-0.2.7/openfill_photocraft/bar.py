@@ -582,7 +582,9 @@ class Bar:
 
         self.expand_view = ExpandView(self, m)
         self._thumb_busy = False
-        self.prompt = ui.PromptBox(m, self.generate, self._recall)
+        self.prompt = ui.PromptBox(
+            m, self.generate, self._recall, on_empty_paste=self._paste_empty_hint
+        )
         self._recall_at = -1
 
         # Create: size and destination
@@ -1436,6 +1438,11 @@ class Bar:
             past = [p for p in self.prefs.get("prompts", []) if p != prompt]
             self.prefs["prompts"] = [prompt, *past][:30]
         self._recall_at = -1
+
+    def _paste_empty_hint(self) -> None:
+        """Paste found no text in the clipboard (image-only or empty): say so in
+        the status line; the next engine refresh replaces it."""
+        self.status.configure(text="Paste: clipboard holds no text")
 
     def _recall(self, step: int) -> str:
         """Up and Down in the prompt go through the earlier prompts."""

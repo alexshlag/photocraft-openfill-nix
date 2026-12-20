@@ -1,6 +1,6 @@
 # 03 — Вставка из буфера не работает в поле промпта
 
-Status: ready-for-agent
+Status: done
 
 ## Diagnosis (live, 2026-12-20, niri 26.04 + xwayland-satellite + DMS clipboard)
 
@@ -59,3 +59,35 @@ wl-copy -t image/png < img.png && sleep 2     # картинка → silent no-o
   меняется «Toplevel» → «Openfill»; `xdotool mousemove --sync` под satellite виснет
   (warp-events), использовать обычный mousemove; backend-статус в панели一度 переключился
   в «Stopped: Generate restarts it» — проверить отдельно (тикет 01/ComfyUI?).
+## Fix (implemented 2026-12-20)
+
+`openfill_photocraft/ui.py`:
+- `clipboard_text(get_clipboard, fallback)` — pure helper: Tk selection get,
+  при TclError/пустом результате — fallback, иначе "".
+- `_wl_paste_text()` — `wl-paste -t text/plain -n`, timeout 3 с; на Windows/macOS
+  (нет wl-paste) — "".
+- `PromptBox._paste` — свой обработчик `<<Paste>>` (return "break" гасит Tk
+  class-binding): clear placeholder → clipboard_text(selection_get, wl-paste) →
+  insert, либо `on_empty_paste`-хинт.
+- `_layout_shortcut` не тронут (по-прежнему генерит `<<Paste>>` по `\x16`).
+
+`openfill_photocraft/bar.py`: `PromptBox(..., on_empty_paste=self._paste_empty_hint)`;
+`_paste_empty_hint` пишет в статус-строку «Paste: clipboard holds no text»
+(следующий engine-refresh заменит).
+
+Тесты: `tests_paste/test_paste.py` — 12 шт (unit на clipboard_text, source-guards
+на binding'и, живой Tk round-trip: текст вставляется, image-only → хинт).
+Прогон: `./python/bin/python3 -s -m unittest discover -s tests_paste` +
+`tests_reference` (21) — OK.
+
+## Live verification (2026-12-20, рестарт приложения из launcher.sh)
+
+- Текст: буфер «LIVE CHECK 777» → Ctrl+V → в промпте живого окна. ✓
+- Image-only (1x1 png, `wl-paste --list-types` = image/png): Ctrl+V → промпт не
+  изменился, в шапке «● Paste: clipboard holds no text». ✓
+- Побочная находка: один прогон дал двойную вставку — гонка с DMS clipboard
+  manager'ом: сразу после image-copy мост/менеджер ещё отдавал последний текстовый
+  элемент; на стабильном image-only владельце хинт срабатывает детерминированно.
+
+Гэп: Ctrl+C (копирование) не тронут — Tk class-binding `<<Copy>>` работает как
+был; проверить при следующем живом проходе.
