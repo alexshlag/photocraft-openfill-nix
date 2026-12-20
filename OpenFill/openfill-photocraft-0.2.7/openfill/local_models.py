@@ -16,6 +16,8 @@ Families OpenFill can drive, and how they are recognised:
   runs with the Fooocus inpaint patch, like the bundled SDXL models.
 - FLUX.1 Fill: a FLUX transformer (``double_blocks``) whose ``img_in`` takes 384 features
   (FLUX.1 dev and schnell take 64 and cannot fill).
+- Qwen-Image-Edit: a single-stream MMDiT (``transformer_blocks``) with Qwen's ``txt_in``
+  projection layers (``txt_in.in_layer``), like the bundled Qwen Edit models.
 
 Each recognised file becomes a catalog entry copied from the bundled model of its family
 (settings, companion files such as the FLUX text encoders and VAE, custom nodes), with the
@@ -39,14 +41,19 @@ from typing import Any
 
 from . import catalog as cat
 
-FOLDERS = ("checkpoints", "unet", "diffusion_models")
+FOLDERS = ("checkpoints", "unet", "diffusion_models", "gguf")
 EXTENSIONS = (".safetensors", ".gguf")
 MAX_HEADER = 64 * 1024 * 1024  # bigger headers are not a single image model
 CACHE_FILENAME = "local-models.json"
 SOURCE = "local"
 
 # Where each family is loaded from: checkpoints by CheckpointLoaderSimple, FLUX by the UNet loaders.
-FAMILY_FOLDERS = {"sd15-inpaint": ("checkpoints",), "sdxl": ("checkpoints",), "flux-fill": ("unet", "diffusion_models")}
+FAMILY_FOLDERS = {
+    "sd15-inpaint": ("checkpoints",),
+    "sdxl": ("checkpoints",),
+    "flux-fill": ("unet", "diffusion_models"),
+    "qwen-edit": ("diffusion_models", "unet", "gguf"),
+}
 
 # Bundled entries the local ones are copied from, per family and file type.
 TEMPLATES = {
@@ -54,8 +61,15 @@ TEMPLATES = {
     ("sdxl", ".safetensors"): "realvisxl-v5",
     ("flux-fill", ".gguf"): "flux1-fill-dev-gguf-q4",
     ("flux-fill", ".safetensors"): "flux1-fill-dev",
+    ("qwen-edit", ".gguf"): "qwen-image-edit-2511-gguf-q4",
+    ("qwen-edit", ".safetensors"): "qwen-image-edit-2511-gguf-q4",
 }
-FAMILY_NAMES = {"sd15-inpaint": "SD 1.5 inpainting", "sdxl": "SDXL", "flux-fill": "FLUX.1 Fill"}
+FAMILY_NAMES = {
+    "sd15-inpaint": "SD 1.5 inpainting",
+    "sdxl": "SDXL",
+    "flux-fill": "FLUX.1 Fill",
+    "qwen-edit": "Qwen-Image-Edit",
+}
 
 # ComfyUI reads each of these model folders from both names (folder_paths.py), so a file in
 # either one loads under the same name. In ComfyUI's order: for one name in both folders it
@@ -192,9 +206,11 @@ def classify(shapes: dict[str, list[int]]) -> Found:
         if 384 in img_in and 3072 in img_in:
             return Found("flux-fill")
         return Found("", "a FLUX model that is not FLUX.1 Fill (dev and schnell cannot fill a selection)")
+    if find("txt_in.in_layer.weight") is not None and find("transformer_blocks.0.attn.to_q.weight") is not None:
+        return Found("qwen-edit")  # Qwen-Image MMDiT: single-stream blocks, Qwen's txt_in layers
     conv_in = find("diffusion_model.input_blocks.0.0.weight")
     if conv_in is None or len(conv_in) != 4:
-        return Found("", "not an SD 1.5, SDXL or FLUX.1 Fill model")
+        return Found("", "not an SD 1.5, SDXL, FLUX.1 Fill or Qwen-Image-Edit model")
     channels = conv_in[1]
     if find("diffusion_model.label_emb.0.0.weight") is not None:
         if channels == 4:
