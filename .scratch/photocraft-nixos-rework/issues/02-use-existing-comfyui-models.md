@@ -30,3 +30,21 @@ ComfyUI. Каталог системных ресурсов: `~/.local/share/com
 - Хотя бы одна уже скачанная системная модель выбирается в панели и
   генерит через неё.
 - Дублирующее скачивание той же модели не происходит.
+## Findings (live, 2026-12-20, openfill.log)
+
+Механизм shared models **уже включён**: `--extra-model-paths-config
+shared-model-paths.yaml` → `~/.local/share/comfyui/models` виден backend'у read-only.
+Лог перечисляет отказные файлы с причиной по семейству:
+
+    model file not used: .../minimax_h3_ref2va_pruned_fp8_scaled.safetensors
+      (not an SD 1.5, SDXL or FLUX.1 Fill model)
+    model file not used: .../qwen-image-2.1-UC-int8_convrot.safetensors (то же)
+
+Т.е. тикет сужается: модели видны, но **каталог OpenFill знает только семейства**
+SD1.5 / SDXL / FLUX.1 Fill (+ FLUX.2 через свой template?). Всё остальное
+(Qwen-Image, MiniMax и пр.) в список не попадает.
+
+Вопросы к юзеру:
+1. Какие конкретно модели должны работать (имена из ~/.local/share/comfyui/models)?
+2. Ожидание: (а) любой чекпоинт этого же семейства должен appearing в списке,
+   или (б) поддержка новых семейств (Qwen-Image и т.п.) как новых templates?

@@ -30,3 +30,20 @@ ComfyUI (nix-пакет, модуль `~/.config/nixos/home/programs/comfyui`,
 - ComfyUI поднимается/подключается из системной установки, без скачивания
   своего.
 - Проверка через ноды и модели, которые видит системный ComfyUI.
+## Findings (live, 2026-12-20, openfill.log)
+
+Половина уже работает:
+- Supervisor запускает **системный** ComfyUI:
+  `~/ComfyUI-Installs/ComfyUI/ComfyUI/.venv/bin/python3 .../main.py --listen 127.0.0.1
+  --port 8188 --extra-model-paths-config ~/.config/openfill-photocraft/openfill/shared-model-paths.yaml`
+  — выбор папки персистится в конфиг OpenFill, свой ComfyUI не скачивается.
+- `shared-model-paths.yaml` подключает `~/.local/share/comfyui/models` (91 GB) как
+  read-only source моделей.
+- Backend стартует за ~5 с, warm-up ok, device cuda:0 RTX 4060 Ti.
+
+Осталось проверить/сузить:
+- Что именно не работает у юзера («приложение с ним не работает»): порт-коллизия?
+  второй ComfyUI (nix-пакет `comfyui` из home/programs/comfyui vs ComfyUI-Installs)?
+  какие модели неunderstood? → см. тикет 02.
+- «Stopped: Generate restarts it» в панели = штатный idle-shutdown supervisor'а
+  (idle-minutes 20), НЕ поломка.
