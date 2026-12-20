@@ -178,3 +178,29 @@ i2i-имён при main-файле семейства 2.x.
 - Qwen-Image-Edit распознаётся и виден в Manage models ✓; в dropdown — после
   компаньонов.
 - minimax — открытый follow-up (см. выше).
+
+## Подтверждение юзера (2026-12-20, вечер)
+
+- qwen-image-2.1-UC-int8_convrot **работает** в PhotoCraft через OpenFill.
+- Рабочий энкодер его workflow — `qwen3vl_8b_int8_convrot` (то, что выбрал
+  resolve_companion). Tie-break не нужен.
+
+## «Пропisać навсегда» — нужен ли entry в catalog.json? (разбор)
+
+**Нет.** Поддержка уже живёт в пакете на двух уровнях:
+- код `openfill/local_models.py` (classify-ветка qwen-edit, TEMPLATES,
+  COMPANION_KINDS/compatible) — из него local-scan порождает entry из файлов
+  юзера при каждом обновлении каталога;
+- `models/catalog.json` — template `qwen-image-edit-2511-gguf-q4`, с которого
+  entry копирует settings/workflow/companions (template там уже есть).
+
+Ручной entry в catalog.json (files с dest = пути юзера, url="" optional) дал бы
+только: стабильный читаемый id вместо hash (`local-4bfacc81a687`), своё
+tier/license и попадание в Recommendations (снять OPT_IN). Функционально
+ничего не добавляет: scan-skip по `known` dest убрал бы дубль, install_status
+и так satisfied.
+
+Настоящий риск «навсегда» — **обновление пакета**: и `openfill/` (код), и
+`models/catalog.json` живут в одном каталоге пакета и перезаписываются
+вместе. Защита одна — git-репозиторий + REFERENCE-PATCH-NOTES (diff/re-apply
+по обновлению) либо upstream-патч к авторам OpenFill.
