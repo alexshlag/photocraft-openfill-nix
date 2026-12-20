@@ -1033,9 +1033,36 @@ class PromptBox(tk.Canvas):
             self.showing_placeholder = False
             self.text.delete("1.0", "end")
 
+    # xwayland-satellite forwards Cyrillic keysyms capitalised ("Cyrillic_ef"
+    # instead of "cyrillic_ef", and "Cyrillic_EF" with Shift held), Tk's
+    # keysym->char table is case-sensitive, so event.char arrives empty and
+    # the class binding inserts nothing. Map the name back by hand, ignoring
+    # case, until the stack is fixed.
+    CYRILLIC = {
+        "cyrillic_shorti": "й", "cyrillic_tse": "ц", "cyrillic_u": "у",
+        "cyrillic_ka": "к", "cyrillic_ie": "е", "cyrillic_en": "н",
+        "cyrillic_ghe": "г", "cyrillic_sha": "ш", "cyrillic_shcha": "щ",
+        "cyrillic_ze": "з", "cyrillic_ha": "х", "cyrillic_hardsign": "ъ",
+        "cyrillic_ef": "ф", "cyrillic_yeru": "ы", "cyrillic_ve": "в",
+        "cyrillic_a": "а", "cyrillic_pe": "п", "cyrillic_er": "р",
+        "cyrillic_o": "о", "cyrillic_el": "л", "cyrillic_de": "д",
+        "cyrillic_zhe": "ж", "cyrillic_e": "э", "cyrillic_io": "ё",
+        "cyrillic_ya": "я", "cyrillic_che": "ч", "cyrillic_es": "с",
+        "cyrillic_em": "м", "cyrillic_i": "и", "cyrillic_te": "т",
+        "cyrillic_softsign": "ь", "cyrillic_be": "б", "cyrillic_yu": "ю",
+    }
+
     def _key(self, event) -> str | None:
         if event.keysym in ("Return", "KP_Enter", "Tab", "Escape", "Up", "Down", "Shift_L", "Shift_R"):
             return None
+        if not event.char and event.keysym:
+            ch = self.CYRILLIC.get("c" + event.keysym[1:].lower())  # satellite capitalises
+            if ch:
+                if event.state & 0x1:
+                    ch = ch.upper()
+                self._clear_placeholder()
+                self.text.insert("insert", ch)
+                return "break"
         if self.showing_placeholder:
             if event.keysym in ("BackSpace", "Delete", "Left", "Right", "Home", "End", "Prior", "Next"):
                 return "break"

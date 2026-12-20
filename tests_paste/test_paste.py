@@ -131,6 +131,21 @@ class LiveTkTest(unittest.TestCase):
         self.assertEqual(self.box.get(), "Тест вставки: hello 42")
         self.assertEqual(self.hints, [])
 
+    def test_cyrillic_keysym_inserts_char(self) -> None:
+        # ticket 06: xwayland-satellite forwards Cyrillic keysyms capitalised
+        # ("Cyrillic_ef"), Tk's keysym->char table is case-sensitive, so
+        # event.char arrives empty; _key maps the name back by hand
+        self.box._key(SimpleNamespace(keysym="Cyrillic_ef", char="", state=0))
+        self.box._key(SimpleNamespace(keysym="Cyrillic_yeru", char="", state=0x1))
+        # Shift-held keys arrive with an upper-case name tail too: "Cyrillic_EF"
+        self.box._key(SimpleNamespace(keysym="Cyrillic_EF", char="", state=0x1))
+        self.root.update()
+        self.assertEqual(self.box.get(), "фЫФ")
+        # a latin keysym already carries char: the cyr branch must not double it
+        self.box._key(SimpleNamespace(keysym="f", char="f", state=0))
+        self.root.update()
+        self.assertEqual(self.box.get(), "фЫФ")
+
     # sorts LAST on purpose: <<Copy>> makes the Text widget the X selection
     # owner, and the xwayland-satellite proxy keeps serving that stale owner
     # to later X-side reads, so any test after a copy would read stale text
