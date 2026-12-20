@@ -1,0 +1,7 @@
+# Private CPython runtime — reproducible per setup.md (python-build-standalone
+# / Nixpkgs tree), 232 MB of binaries and stdlib. Not source.
+python/
+
+# Bytecode caches
+__pycache__/
+*.py[cod]
