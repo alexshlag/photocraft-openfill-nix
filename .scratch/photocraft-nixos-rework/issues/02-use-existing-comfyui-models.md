@@ -126,9 +126,50 @@ classify заново не звался. После правок кода ска
   «Manage models» qwen виден как partial; после установки компаньонов
   (или ручного скачивания двух файлов) появится в dropdown. Проверено harness:
   `installed: False`, missing-файлы = оба компаньона.
-- **minimax_h3_ref2va** — семейства нет в `FAMILIES` каталога → невидим в принципе.
-  Нужны новая family + template + workflow, либо принять как «не для PhotoCraft».
-  Открытый вопрос юзеру.
+- **minimax_h3_ref2va** — видео-модель, юзеру в плагине не нужна. Закрыто.
+
+## Раунд 2: компаньоны и мёртвая кнопка Download (2026-12-20 вечер)
+
+Юзер: qwen появилась в списке **скачивания** (несмотря на «уже скачана»),
+Download не начинает, в Installed и в dropdown её нет; суб-модели в папке есть.
+
+- Лог: `task …-download error: ValueError: 'diffusion_models/qwen-image-2.1-UC-int8_convrot.safetensors'
+  is already there (found in place) and is never downloaded` — `checked_download_files`
+  ронял весь task на main-файле локального entry (url="" → guard).
+  **Фикс supervisor.py**: `if spec.root or not spec.url: continue` (skip, не raise).
+- Компаньоны: `COMPANION_KINDS` знал только flux_fill → у qwen-шаблона kind=None →
+  компаньоны оставались template-dest (`qwen_2.5_vl_7b_fp8_scaled`, `qwen_image_vae`),
+  которых в папке нет → status missing → entry в секции available с Download.
+  **Фикс**: kinds `("qwen_edit","clip1")→qwen_text_encoder`, `("qwen_edit","vae")→qwen_vae`
+  в COMPANION_KINDS + ветки в `compatible()`:
+  - qwen_vae: имя «qwen»+«vae», заголовок проходит общий гейт 768;
+  - qwen_text_encoder: имя «qwen» + метка (vl/i2i/text/encoder), не minimax, не vae;
+    заголовок: 2-d tensor с vocab ≥150000 и шириной (2048…8192)
+    (реальные: qwen3vl_8b → [151936,4096]; qwen3.5_9b_i2i → [248320,4096]).
+- Harness: installed True, clip1 → qwen3vl_8b_int8_convrot, vae → qwen_image_2.1_vae_bf16,
+  runnable в fill dropdown True. Живой dropdown: «Your model files → qwen-image-2.1-UC-int8_convrot (…)».
+- Тесты tests_local: 14/14 (temp-safetensors заголовки для compatible()).
+
+Открытый вопрос юзеру: какой текстовый энкодер грузит его рабочий workflow
+для qwen-image-2.1 — `qwen3vl_8b_int8_convrot` (выбран по близости размера
+к каталожному 2.5-VL) или `qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot`
+(в имени буквально image_2.1)? Если второй — нужен tie-break в пользу
+i2i-имён при main-файле семейства 2.x.
+
+## Где хранится список моделей (ответ юзеру)
+
+1. `OpenFill/openfill-photocraft-0.2.7/models/catalog.json` — базовый (bundled)
+   каталог: id, family/arch, files (dest+url+sha256), requires_nodes/models,
+   capabilities, tier. Plain JSON в пакете → редактируем в теории, но живёт
+   в версии пакета и перезапишется при обновлении.
+2. Local-scan (`local_models.with_local`) — записи «your file» для распознанных
+   файлов в models_root/shared roots; не хранятся, вычисляются при каждом
+   обновлении каталога (кэш заголовков local-models.json).
+3. Profile-состояние `~/.config/openfill-photocraft/openfill/`: config.json
+   (active_model, hidden_models, extra_server_args), shared-model-paths.yaml,
+   local-models.json, tasks/.
+Итого: полу-фиксированный — базовый список привязан к версии пакета (данные),
+локальные добавляются динамически.
 
 ## Acceptance — статус
 

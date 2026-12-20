@@ -91,6 +91,8 @@ COMPANION_KINDS = {
     ("flux_fill", "clip1"): "t5xxl",
     ("flux_fill", "clip2"): "clip_l",
     ("flux_fill", "vae"): "flux_vae",
+    ("qwen_edit", "clip1"): "qwen_text_encoder",
+    ("qwen_edit", "vae"): "qwen_vae",
 }
 GGUF_NODE_FOLDER = "ComfyUI-GGUF"  # loads .gguf text encoders (DualCLIPLoaderGGUF)
 
@@ -393,12 +395,27 @@ def compatible(kind: str, path: Path) -> bool:
     - ``clip_l`` (CLIP-L text encoder): ``.safetensors`` named ``clip_l*``; 768-wide tensors.
     - ``flux_vae``: ``.safetensors``/``.sft`` named ``ae`` or with ``flux`` and ``vae`` in it
       (not FLUX.2's); the decoder takes 16 latent channels.
+    - ``qwen_vae``: ``.safetensors`` with ``qwen`` and ``vae`` in the name (qwen_image_vae,
+      qwen_image_2.1_vae_bf16, ...), not another family's VAE.
+    - ``qwen_text_encoder``: ``.safetensors``/``.gguf`` with ``qwen`` and a text-encoder mark
+      (``vl``, ``i2i``, ``text`` or ``encoder``) in the name, not a minimax encoder and not
+      FLUX.2's bare ``qwen_3_4b`` (no mark).
     """
     name, ext = _name(path), path.suffix.lower()
     if kind == "t5xxl":
         ok = ext in (".safetensors", ".gguf") and "t5" in name and "xxl" in name and "umt5" not in name
     elif kind == "clip_l":
         ok = ext == ".safetensors" and name.startswith("clip_l")
+    elif kind == "qwen_vae":
+        ok = ext == ".safetensors" and "qwen" in name and "vae" in name
+    elif kind == "qwen_text_encoder":
+        ok = (
+            ext in (".safetensors", ".gguf")
+            and "qwen" in name
+            and "vae" not in name
+            and "minimax" not in name
+            and any(mark in name for mark in ("vl", "i2i", "text", "encoder"))
+        )
     elif kind == "flux_vae":
         ok = ext in (".safetensors", ".sft") and (
             name == "ae" or ("flux" in name and "vae" in name and "flux2" not in name and "flux_2" not in name)
@@ -415,6 +432,11 @@ def compatible(kind: str, path: Path) -> bool:
         return any(sorted(v) == sorted([T5_VOCAB, T5_WIDTH]) for v in embeddings)
     if kind == "flux_vae":  # decoder.conv_in: 512 features from 16 latent channels
         return any(d[:2] == [512, 16] and len(d) == 4 for d in shapes.values())
+    if kind == "qwen_text_encoder":  # a Qwen-family token embedding: >=150k vocab, decoder width
+        return any(
+            len(v) == 2 and v[0] >= 150000 and v[1] in (2048, 3072, 3584, 4096, 5120, 8192)
+            for v in shapes.values()
+        )
     return any(768 in d for d in shapes.values())
 
 

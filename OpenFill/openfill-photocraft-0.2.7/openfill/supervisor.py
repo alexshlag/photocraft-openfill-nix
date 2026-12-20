@@ -566,6 +566,10 @@ class TaskWorker:
         or a file (URL plus destination) is not one of the catalog entry named by
         ``model_id``. Size, sha256, the optional flag
         and the gated flag always come from the catalog, never from the task.
+        A file already in place (a local entry's main file, a companion resolved
+        into a shared folder) is skipped, not an error: it has no download
+        address, and failing the whole task over it left a Download button that
+        did nothing.
         """
         root = self._checked_models_root(task)
         known = self._catalog_files(task)
@@ -575,7 +579,7 @@ class TaskWorker:
             if spec is None or spec.url != f.get("url"):
                 raise ValueError(f"{f.get('dest')!r} from {f.get('url')!r} is not a catalog download")
             if spec.root or not spec.url:
-                raise ValueError(f"{spec.dest!r} is already there (found in place) and is never downloaded")
+                continue  # already in place, never downloaded
             dest = downloads.safe_join(root, spec.dest)
             self._refuse_shared(dest)
             out.append((spec, dest))

@@ -1,7 +1,10 @@
 # Tests for the local-model family recognition (ticket 02: qwen-image files were skipped
 # because classify() knew only SD1.5/SDXL/FLUX.1 Fill).
 # Run: cd <repo> && ./python/bin/python3 -s -m unittest discover -s tests_local -v
+import json
+import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -94,6 +97,71 @@ class WiringTest(unittest.TestCase):
     def test_gguf_folder_scanned(self):
         self.assertIn("gguf", local_models.FOLDERS)
         self.assertIn("gguf", local_models.FAMILY_FOLDERS["qwen-edit"])
+
+
+def _st(path: Path, shapes: dict) -> Path:
+    """A minimal safetensors file (header only): 8-byte length + JSON of name/dtype/shape."""
+    hdr = {k: {"dtype": "F32", "shape": s, "data_offsets": [0, 0]} for k, s in shapes.items()}
+    raw = json.dumps(hdr).encode("utf-8")
+    path.write_bytes(struct.pack("<Q", len(raw)) + raw)
+    return path
+
+
+class CompanionKindsTest(unittest.TestCase):
+    """qwen companions resolve by name and header against what the user already has on disk."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def _p(self, name, shapes):
+        return _st(self.dir / name, shapes)
+
+    def test_qwen_kinds_wired(self):
+        self.assertEqual(local_models.COMPANION_KINDS[("qwen_edit", "clip1")], "qwen_text_encoder")
+        self.assertEqual(local_models.COMPANION_KINDS[("qwen_edit", "vae")], "qwen_vae")
+
+    def test_qwen_vae(self):
+        good = self._p("qwen_image_2.1_vae_bf16.safetensors", {"enc.conv": [2304, 768, 1, 1]})
+        self.assertTrue(local_models.compatible("qwen_vae", good))
+        self.assertFalse(local_models.compatible("qwen_vae", self._p("flux2-vae.safetensors", {"c": [2304, 768, 1, 1]})))
+        self.assertFalse(
+            local_models.compatible(
+                "qwen_vae", self._p("minimax_h3_video_vae_fp16.safetensors", {"c": [2304, 768, 1, 1]})
+            )
+        )
+
+    def test_qwen_text_encoder(self):
+        vl8 = self._p("qwen3vl_8b_int8_convrot.safetensors", {"model.embed_tokens.weight": [151936, 4096]})
+        i2i = self._p(
+            "qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot.safetensors",
+            {"model.language_model.embed_tokens.weight": [248320, 4096]},
+        )
+        self.assertTrue(local_models.compatible("qwen_text_encoder", vl8))
+        self.assertTrue(local_models.compatible("qwen_text_encoder", i2i))
+        # FLUX.2's encoder: no text-encoder mark in the name
+        self.assertFalse(local_models.compatible("qwen_text_encoder", self._p("qwen_3_4b.safetensors", {"e": [151646, 2048]})))
+        self.assertFalse(
+            local_models.compatible(
+                "qwen_text_encoder",
+                self._p("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", {"e": [151936, 5120]}),
+            )
+        )
+        self.assertFalse(
+            local_models.compatible(
+                "qwen_text_encoder", self._p("qwen_image_2.1_vae_bf16.safetensors", {"c": [2304, 768, 1, 1]})
+            )
+        )
+
+
+class DownloadSkipSourceGuardTest(unittest.TestCase):
+    """A download task over a local entry used to die on its already-present main file
+    (ValueError 'found in place'), which is why Download did nothing."""
+
+    def test_in_place_files_skipped(self):
+        src = (SRC.parent / "supervisor.py").read_text(encoding="utf-8")
+        self.assertIn("continue  # already in place, never downloaded", src)
 
 
 @unittest.skipUnless(QWEN_FILE.is_file(), "the user's qwen file is not on this disk")
