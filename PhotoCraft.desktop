@@ -3,7 +3,7 @@ Type=Application
 Name=PhotoCraft
 GenericName=Image Editor
 Comment=Edit photos and layered PSD documents
-Exec="/home/andrew/programs/photocraft-openfill-setup-main/launcher.sh" %F
+Exec="/home/andrew/projects/photocraft-openfill-setup-main/launcher.sh" %F
 Icon=ai.storyteller.photocraft
 Terminal=false
 # The native runner does not complete desktop startup-notification handshakes.
