@@ -1,6 +1,6 @@
 # Перевод на Python 3.14 через собственный flake + обёртка-лончер
 
-Status: ready-for-agent
+Status: done
 
 ## Why
 

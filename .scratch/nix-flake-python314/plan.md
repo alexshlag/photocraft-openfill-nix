@@ -40,7 +40,7 @@
 - Consumes: ничего (первая задача).
 - Produces: пакет `packages.x86_64-linux.default` — исполняемый `openfill-photocraft`, принимающий аргументы как `python -m openfill_photocraft`; `devShells.x86_64-linux.default` — то же окружение с `PYTHONPATH` на рабочую копию репозитория.
 
-- [ ] **Step 1: Написать `flake.nix`**
+- [x] **Step 1: Написать `flake.nix`**
 
 `python314.withPackages (ps: [ ps.pillow ps.tkinter ])` — единственный источник интерпретатора. `src` через `pkgs.lib.cleanSourceWith` с фильтром по `baseNameOf`, исключающим каталоги из Global Constraints и файлы `*.pyc`.
 
@@ -57,12 +57,12 @@ exec "${python}/bin/python3" -s -m openfill_photocraft "$@"
 
 `devShells.default` — `pkgs.mkShell` с тем же окружением и `shellHook`, который ставит `PYTHONPATH` на каталог `OpenFill/openfill-photocraft-0.2.7` **рабочей** копии репозитория (не store).
 
-- [ ] **Step 2: Собрать**
+- [x] **Step 2: Собрать**
 
 Run: `nix build --print-build-logs`
 Expected: сборка без ошибок; в логе видно, что `python3.14-tkinter` и pillow взяты из кэша.
 
-- [ ] **Step 3: Проверить обёртку на аргументах и `PYTHONPATH`**
+- [x] **Step 3: Проверить обёртку на аргументах и `PYTHONPATH`**
 
 Run: `./result/bin/openfill-photocraft --help`
 Expected: usage от `__main__.py` с `[IMAGE ...] [--photocraft PATH] [--port 7878] [--page] [--no-bar]`, код возврата 0.
@@ -70,7 +70,7 @@ Expected: usage от `__main__.py` с `[IMAGE ...] [--photocraft PATH] [--port 7
 Run: `PYTHONPATH=/sentinel ./result/bin/openfill-photocraft --help`
 Expected: тот же успешный запуск — внешний `PYTHONPATH` не сломал запуск.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add flake.nix
@@ -88,22 +88,22 @@ git commit -m "flake: python3.14 + pillow/tkinter, openfill-photocraft wrapper"
 - Consumes: `packages.default` из Задачи 1.
 - Produces: подтверждение, что store-копия пакета работоспособна; это вход для Задач 3–4.
 
-- [ ] **Step 1: Импорт всех модулей приложения из store-копии**
+- [x] **Step 1: Импорт всех модулей приложения из store-копии**
 
 Запустить интерпретатор окружения с `PYTHONPATH`, указывающим на store-копию (`nix build --print-out-paths`, каталог `OpenFill/openfill-photocraft-0.2.7` внутри неё), и импортировать 21 модуль: `openfill`, `openfill.app`, `openfill.backend`, `openfill.workflow`, `openfill.catalog`, `openfill.local_models`, `openfill.config`, `openfill.imaging`, `openfill.geometry`, `openfill.backends.comfy`, `openfill_photocraft`, `openfill_photocraft.bridge`, `openfill_photocraft.service`, `openfill_photocraft.bar`, `openfill_photocraft.panels`, `openfill_photocraft.ui`, `openfill_photocraft.web`, `openfill_photocraft.expand_view`, `openfill_photocraft.psd`, `openfill_photocraft.control`, `openfill_photocraft.tether`.
 Expected: 21 × OK, `failures: 0`.
 
-- [ ] **Step 2: TLS без `SSL_CERT_FILE`**
+- [x] **Step 2: TLS без `SSL_CERT_FILE`**
 
 Run: `env -u SSL_CERT_FILE <python> -c "import urllib.request;print(urllib.request.urlopen('https://huggingface.co',timeout=20).status)"`
 Expected: `200`.
 
-- [ ] **Step 3: Три набора тестов**
+- [x] **Step 3: Три набора тестов**
 
 Run: для каждого из `tests_local`, `tests_paste`, `tests_reference` — `timeout -k 5 60 <python> -s -m unittest discover -s <dir>` (запись в файл, **не** в пайп: дочерние `wl-copy` держат pipe открытым и вечно ждут EOF).
 Expected: `Ran 14`, `Ran 15`, `Ran 21` — все `OK`, суммарно < 5 s.
 
-- [ ] **Step 4: Commit (если появились правки по итогам проверки)**
+- [x] **Step 4: Commit (если появились правки по итогам проверки)**
 
 ```bash
 git add -A
@@ -122,7 +122,7 @@ git commit -m "flake: verify runtime under python 3.14"
 - Consumes: `packages.default` из Задачи 1.
 - Produces: бинарник `openfill-photocraft` в `~/.nix-profile/bin`.
 
-- [ ] **Step 1: Добавить input**
+- [x] **Step 1: Добавить input**
 
 В `inputs` `~/.config/nixos/flake.nix`, по образцу существующих:
 
@@ -134,7 +134,7 @@ photocraft-openfill = {
 };
 ```
 
-- [ ] **Step 2: Добавить пакет**
+- [x] **Step 2: Добавить пакет**
 
 В `~/.config/nixos/home/apps.nix` рядом с другими `inputs.*`:
 
@@ -143,18 +143,18 @@ photocraft-openfill = {
 inputs.photocraft-openfill.packages.${pkgs.stdenv.hostPlatform.system}.default
 ```
 
-- [ ] **Step 3: Собрать и проверить путь**
+- [x] **Step 3: Собрать и проверить путь**
 
 Run: `nh os test` (или `nixos-rebuild switch --flake ~/.config/nixos`)
 Run: `command -v openfill-photocraft`
 Expected: путь в `~/.nix-profile/bin/openfill-photocraft`.
 
-- [ ] **Step 4: Проверить, что системный `python3` не затенён**
+- [x] **Step 4: Проверить, что системный `python3` не затенён**
 
 Run: `command -v python3 && python3 -V`
 Expected: `/run/current-system/sw/bin/python3`, `Python 3.14.10` — **не** `~/.nix-profile/bin/python3`.
 
-- [ ] **Step 5: Commit конфига**
+- [x] **Step 5: Commit конфига**
 
 ```bash
 cd ~/.config/nixos && git add flake.nix home/apps.nix && git commit -m "photocraft-openfill: python3.14 flake input + package"
@@ -173,24 +173,24 @@ cd ~/.config/nixos && git add flake.nix home/apps.nix && git commit -m "photocra
 
 > **Протокол Ping/Pong** (см. `~/.pi/agent/AGENTS.md`): вся подготовка — до доклада. Объяснить, что будет измеряться и что нужно сделать. Закончить сообщение `Ping!`. Ждать `Pong!`. Запускать только после.
 
-- [ ] **Step 1: Подготовить всё заранее**
+- [x] **Step 1: Подготовить всё заранее**
 
 Убедиться, что нет запущенных экземпляров: убивать по явному PID из `ps -eo pid,ppid,cmd`, **не** `pkill -f` (самопопадание по собственному cmdline). Очистить `~/.config/openfill-photocraft/companion.log`.
 
-- [ ] **Step 2: Ping — доложить пользователю**
+- [x] **Step 2: Ping — доложить пользователю**
 
 Что запускается, сколько длится окно, что нужно сделать: дождаться появления панели и pill, вставить текст, набрать кириллицу, перетащить файл. Закончить `Ping!`.
 
-- [ ] **Step 3: Pong → запуск**
+- [x] **Step 3: Pong → запуск**
 
 Run: `openfill-photocraft`
 Наблюдать: панель и pill видны, окно не исчезает.
 
-- [ ] **Step 4: Проверить регрессии тикетов 03 и 06**
+- [x] **Step 4: Проверить регрессии тикетов 03 и 06**
 
 Вставка текста из буфера работает (тикет 03); кириллица печатается строчными и с Shift (тикет 06). Проверить по `companion.log` на наличие traceback.
 
-- [ ] **Step 5: Зафиксировать результат в спеке**
+- [x] **Step 5: Зафиксировать результат в спеке**
 
 Дописать в `.scratch/nix-flake-python314/spec.md` раздел с фактическим исходом.
 
@@ -206,26 +206,26 @@ Run: `openfill-photocraft`
 - Consumes: подтверждение из Задачи 4.
 - Produces: `launcher.sh`, совместный с существующим `PhotoCraft.desktop` (он вызывает его по абсолютному пути).
 
-- [ ] **Step 1: Переписать `launcher.sh`**
+- [x] **Step 1: Переписать `launcher.sh`**
 
 Тело — exec бинарника с прокидыванием аргументов. `PhotoCraft.desktop` не менять: он указывает на `launcher.sh`.
 
-- [ ] **Step 2: Проверить, что ничего не ссылается на удалённое**
+- [x] **Step 2: Проверить, что ничего не ссылается на удалённое**
 
 Run: `grep -rn "python/bin/python3" --include=*.sh --include=*.desktop --include=*.nix .`
 Expected: пусто (в доках и тикетах упоминания допустимы — это история, а не код).
 
-- [ ] **Step 3: Удалить `python/`**
+- [x] **Step 3: Удалить `python/`**
 
 Run: `rm -rf python/`
 Run: `du -sh .` — ожидаемое уменьшение ≈ 232 МБ.
 
-- [ ] **Step 4: Контрольный запуск через `launcher.sh`**
+- [x] **Step 4: Контрольный запуск через `launcher.sh`**
 
 Run: `./launcher.sh --help`
 Expected: usage, код 0 — путь через `launcher.sh` не сломан.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add launcher.sh
