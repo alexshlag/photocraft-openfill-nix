@@ -1,9 +1,10 @@
-"""Tests for the path.md Reference-layer patch (OpenFill for PhotoCraft).
+"""Tests for the Reference-layer patch (OpenFill for PhotoCraft).
 
-These live OUTSIDE the package on purpose: path.md rule 13 keeps the package's changed-file
-set at exactly eight files, and the Rollback section says to ship notes outside the package.
+These live OUTSIDE the package on purpose: the patch spec keeps the package's
+changed-file set minimal and shippable notes separately, so test code must not
+ship inside it.
 
-Run with the private runtime:
+Run with the nix runtime:
     nix develop -c python -s -m unittest discover -s ROOT/tests_reference -v
 """
 

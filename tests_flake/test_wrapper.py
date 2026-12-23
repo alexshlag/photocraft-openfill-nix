@@ -81,7 +81,7 @@ class WrapperTest(unittest.TestCase):
 
     def test_honours_an_external_openfill_src(self) -> None:
         # The repo's workflow is "patch OpenFill/openfill-photocraft-0.2.7 and
-        # run it" (path.md:10). A launcher that knows its own location passes the
+        # run it". A launcher that knows its own location passes the
         # working copy down; the wrapper must prefer it over the frozen store copy.
         env = {"OPENFILL_SRC": "/work/copy"}
         _, _, trace = _run(["--help"], env=env)
@@ -128,9 +128,9 @@ if __name__ == "__main__":
     unittest.main()
 
 class LauncherShimTest(unittest.TestCase):
-    """launcher.sh is kept because PhotoCraft.desktop invokes it by absolute
-    path. It must now delegate to the nix-built wrapper instead of carrying the
-    retired private runtime (python/) and its SSL_CERT_FILE workaround."""
+    """launcher.sh is kept because the flake's desktop entry invokes it by
+    absolute path. It must delegate to the nix-built wrapper instead of carrying
+    the retired private runtime (python/) and its SSL_CERT_FILE workaround."""
 
     SHIM = REPO / "launcher.sh"
 

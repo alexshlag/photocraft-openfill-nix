@@ -194,7 +194,7 @@ def expand_margins(width: int, height: int, preset: tuple[int, int] | None) -> t
 
 
 class ReferenceMemory:
-    """The Reference select's session memory (path.md rule 5): document -> spec.
+    """The Reference select's session memory: document -> spec.
 
     Keyed by the document's tab index and name (or its path), capped at 32 documents; the least
     recently set is evicted past the cap. Never persisted (rule 6): the choice lives only while
@@ -493,7 +493,7 @@ class Bar:
         self._images: list[Any] = []  # keep PhotoImages alive
         self._thumbs_for: tuple = ()
         self._model_ids: dict[str, str] = {}
-        self.ref_memory = ReferenceMemory()  # session map document -> spec (path.md rule 5)
+        self.ref_memory = ReferenceMemory()  # session map document -> spec
         self._ref_key: tuple | None = None  # the document the Reference select shows now
         self._ref_rows: list[dict] = []  # the document's picture layers, for population
         self._ref_fetching = False
@@ -630,7 +630,7 @@ class Bar:
         )
         self.model_box.pack(side="left")
 
-        # Reference layer (path.md): the chosen layer is sent to FLUX.2 as an extra reference
+        # Reference layer: the chosen layer is sent to FLUX.2 as an extra reference
         # image. Packed only for Fill and Remove (rule 4); _layout_main shows and hides it.
         self.ref_box = ui.Select(
             self._row(self.options, "Reference", pady=ui.px((8, 0))),
@@ -1548,7 +1548,7 @@ class Bar:
         busy = self.service.busy()
         self.go.set(disabled=busy or (bool(facts) and not names))
 
-    # -- Reference layer (path.md) -------------------------------------------------
+    # -- Reference layer -------------------------------------------------
 
     def _ref_doc_key(self) -> tuple:
         """The document identity the Reference select is keyed by (rule 5): the document's tab

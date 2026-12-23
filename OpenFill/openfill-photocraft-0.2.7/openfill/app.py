@@ -1235,7 +1235,7 @@ class App:
                 float(self.settings.refine_denoise),
                 [(t.rect.x, t.rect.y, t.rect.width, t.rect.height) for t in plan.refine_tiles],
             )
-        # Reference layer (path.md): export the chosen layer's isolated pixels before the scene is
+        # Reference layer: export the chosen layer's isolated pixels before the scene is
         # captured, so it never composites into it. Rule 7: FLUX.2 only; rule 9: any reference
         # failure logs and runs the job without the reference, never raising.
         reference_png = b""

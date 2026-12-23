@@ -16,8 +16,9 @@
       # Gtk = None, which is all the companion uses (the margin maths).
       mkPython = pkgs: pkgs.python314.withPackages (ps: [ ps.pillow ps.tkinter ]);
 
-      # Only the source the wrapper needs. python/ is the retired private runtime (232 MB),
-      # .BACKUP is the pre-patch duplicate, .scratch/.superpowers are working notes.
+      # Only the source the wrapper needs. .scratch/.superpowers are working notes and
+      # qt-panel a frozen experiment; the remaining entries guard against retired trees
+      # (the private python/ runtime, a pre-patch .BACKUP copy) reappearing.
       # Excluded here rather than left to git: a local `nix build` evaluates the working tree,
       # where a git+file:// input would not carry them, and the two must not differ.
       excludedDirs = [
@@ -60,8 +61,8 @@
           # PYTHONPATH: prefer a working copy the caller names (OPENFILL_SRC),
           # else the frozen snapshot in this derivation's source. launcher.sh sets
           # it, because the repo's workflow is "patch OpenFill/openfill-photocraft-
-          # <ver> and run that" (path.md:10) — a bare snapshot would silently drop
-          # every patch. Anyone running the wrapper on its own gets the store copy.
+          # <ver> and run that copy" — a bare snapshot would silently drop every
+          # patch. Anyone running the wrapper on its own gets the store copy.
           export PYTHONPATH="''${OPENFILL_SRC:-${src}/${packageDir}}''${PYTHONPATH:+:$PYTHONPATH}"
           export PYTHONNOUSERSITE=1
 

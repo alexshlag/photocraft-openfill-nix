@@ -852,7 +852,7 @@ def build_flux2_edit(
     g.add("pos_ref", "ReferenceLatent", conditioning=positive, latent=g.out("encode"))
     g.add("neg_ref", "ReferenceLatent", conditioning=negative, latent=g.out("encode"))
     pos_cond, neg_cond = g.out("pos_ref"), g.out("neg_ref")
-    # Optional reference layer (path.md): an isolated layer the model attends to on top of the
+    # Optional reference layer: an isolated layer the model attends to on top of the
     # scene. Probe the field (capability, not version); absent or empty keeps the stock graph.
     reference_ref = getattr(req, "reference_ref", None)
     if reference_ref:

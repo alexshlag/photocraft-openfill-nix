@@ -222,7 +222,7 @@ class ComfyBackend(Backend):
             mask_ref = self.client.upload_image(f"sb-{job}-mask.png", mask_data)
         except ComfyApiError as err:
             raise BackendUnavailable(f"upload failed: {err}") from err
-        # Optional reference layer (path.md): uploaded on its own so a reference failure never
+        # Optional reference layer: uploaded on its own so a reference failure never
         # fails the job. Cleared per request; set only when this request actually carries one.
         request.reference_ref = ""
         if request.reference_png:

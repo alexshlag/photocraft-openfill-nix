@@ -52,7 +52,7 @@ class DesktopEntryTest(unittest.TestCase):
 
     def test_launches_the_working_copy_not_the_frozen_snapshot(self) -> None:
         # The repo's workflow is patching OpenFill/openfill-photocraft-<ver> and
-        # running that copy (path.md:10). launcher.sh is what names the working
+        # running that copy. launcher.sh is what names the working
         # copy (it exports OPENFILL_SRC from its own location), so the entry has
         # to go through it; the bare wrapper would run the store snapshot and
         # every patch would silently fail to apply.

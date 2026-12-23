@@ -65,13 +65,13 @@ class BridgeError(RuntimeError):
 
 
 def reference_picture_layers(rows: list[dict]) -> list[dict]:
-    """The picture layers of ``rows`` (path.md rule 1): group and folder kinds are skipped,
+    """The picture layers of ``rows``: group and folder kinds are skipped,
     whatever the capitalisation PhotoCraft uses."""
     return [r for r in rows if str(r.get("kind") or "").lower() not in ("group", "folder")]
 
 
 def reference_choices(rows: list[dict]) -> list[tuple[str, str, dict]]:
-    """``(label, spec, row)`` for every picture layer (path.md rules 1-3).
+    """``(label, spec, row)`` for every picture layer.
 
     ``spec`` is what gets stored: the exact layer name when it is unique and not numeric,
     otherwise ``id:<n>`` (rule 2). ``label`` is what the user sees: the name, or ``Name (ID n)``
@@ -91,7 +91,7 @@ def reference_choices(rows: list[dict]) -> list[tuple[str, str, dict]]:
 
 
 def resolve_reference(rows: list[dict], spec: str) -> tuple[dict | None, str]:
-    """The layer ``spec`` names and a status (path.md rules 1-2).
+    """The layer ``spec`` names and a status.
 
     ``spec`` may be ``id:<n>``, an exact (unique) layer name, or a bare numeric id. The status is
     ``ok`` for a picture layer, ``group`` when it resolves to a group/folder (rule 1: ignored with
@@ -1262,7 +1262,7 @@ class PhotoCraftBridge:
         if layers[index].id is not None:
             self.client.run("layer.select", layer=layers[index].id)
 
-    # -- Reference layer (path.md) ---------------------------------------------------
+    # -- Reference layer ---------------------------------------------------
 
     def set_layer_visible(self, image: PCImage, layer_id: int, visible: bool) -> None:
         """Show or hide one layer. A view setting, not a history step (rule 10: history is not
@@ -1272,7 +1272,7 @@ class PhotoCraftBridge:
         image._snapshot = None
 
     def export_layer_png(self, image: PCImage, spec: str, max_side: int = 1024) -> tuple[bytes, int, bool]:
-        """The isolated pixels of the layer ``spec`` names, as a PNG (path.md Reference layer).
+        """The isolated pixels of the layer ``spec`` names, as a PNG.
 
         Resolves the spec (rule 2), captures every layer's visibility, isolates the layer and its
         parent groups so the snapshot holds nothing but it, crops to the layer's bounds (or its
