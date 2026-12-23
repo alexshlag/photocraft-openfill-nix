@@ -1,5 +1,6 @@
 # Local-only materials — never published
 .scratch/
+AGENTS.md
 .superpowers/
 docs/
 qt-panel/
