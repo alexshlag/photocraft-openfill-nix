@@ -35,6 +35,14 @@
       # The package directory inside the source tree.
       packageDir = "OpenFill/openfill-photocraft-0.2.7";
 
+      # Where this repo lives on the machine, for the desktop entry's Exec line.
+      # It cannot be derived: when the flake is consumed as a git+file input the
+      # build sees a store snapshot, not this checkout, and a launcher.sh taken
+      # from that snapshot would point OPENFILL_SRC back at the frozen copy —
+      # defeating the whole point. Same absolute path the hand-written entry used.
+      repoRoot = "/home/andrew/projects/photocraft-openfill-setup-main";
+      launcherSh = "${repoRoot}/launcher.sh";
+
       mkWrapper = pkgs:
         let
           src = mkSrc pkgs;
@@ -49,11 +57,18 @@
           # and needed the system bundle exported by hand. A nix build carries a correct
           # CA bundle (verified: HTTPS 200 to huggingface.co with the variable unset),
           # so exporting one would only hide a real CA regression.
-          export PYTHONPATH="${src}/${packageDir}''${PYTHONPATH:+:$PYTHONPATH}"
+          # PYTHONPATH: prefer a working copy the caller names (OPENFILL_SRC),
+          # else the frozen snapshot in this derivation's source. launcher.sh sets
+          # it, because the repo's workflow is "patch OpenFill/openfill-photocraft-
+          # <ver> and run that" (path.md:10) — a bare snapshot would silently drop
+          # every patch. Anyone running the wrapper on its own gets the store copy.
+          export PYTHONPATH="''${OPENFILL_SRC:-${src}/${packageDir}}''${PYTHONPATH:+:$PYTHONPATH}"
           export PYTHONNOUSERSITE=1
 
           # The system PhotoCraft: the home-manager per-user profile first, PATH as fallback.
-          PC="/etc/profiles/per-user/andrew/bin/photocraft"
+          # $(id -un) rather than a fixed name: /etc/profiles is world-readable, so a
+          # hardcoded user would hand another account on this machine someone else's build.
+          PC="/etc/profiles/per-user/$(id -un)/bin/photocraft"
           [ -x "$PC" ] || PC="$(command -v photocraft 2>/dev/null)"
           [ -n "$PC" ] && export PHOTOCRAFT_BIN="$PC"
 
@@ -72,9 +87,11 @@
           name = "photocraft-openfill";
           desktopName = "OpenFill + PhotoCraft";
           comment = "PhotoCraft with the OpenFill companion: control channel, panel, ComfyUI bridge, model downloads";
-          # The nix wrapper directly, not launcher.sh — that file only survives
-          # for the old absolute-path invocation.
-          exec = "openfill-photocraft %F";
+          # Through launcher.sh, not the bare wrapper: launcher.sh knows its own
+          # location and exports OPENFILL_SRC at the working copy, so a patch
+          # under OpenFill/ is live the next time the icon is clicked. The bare
+          # wrapper would run this derivation's frozen source snapshot instead.
+          exec = "${ launcherSh } %F";
           icon = "ai.storyteller.photocraft";
           # Same application, two launch modes: sharing the WM class keeps the
           # compositor grouping their windows instead of showing a stray icon.
@@ -100,12 +117,22 @@
         default = pkgs.mkShell {
           packages = [ (mkPython pkgs) ];
 
+          # The working copy when there is one, the flake snapshot otherwise.
+          # git rev-parse runs in the user's cwd, so `nix develop` from anywhere
+          # else would otherwise hand out a PYTHONPATH into an unrelated repo.
           shellHook =
-            let root = "\$(git rev-parse --show-toplevel 2>/dev/null || pwd)";
-            in ''
+            let
+              root = "\$(git rev-parse --show-toplevel 2>/dev/null || echo '${self}')";
+            in
+            ''
               export PYTHONNOUSERSITE=1
-              export PYTHONPATH="${root}/${packageDir}''${PYTHONPATH:+:$PYTHONPATH}"
-              echo "openfill devShell: $(${mkPython pkgs}/bin/python3 -V) on the working copy"
+              if [ -d "${root}/${packageDir}" ]; then
+                export PYTHONPATH="${root}/${packageDir}''${PYTHONPATH:+:$PYTHONPATH}"
+                echo "openfill devShell: $(${mkPython pkgs}/bin/python3 -V) on the working copy ${root}"
+              else
+                export PYTHONPATH="${self}/${packageDir}''${PYTHONPATH:+:$PYTHONPATH}"
+                echo "openfill devShell: $(${mkPython pkgs}/bin/python3 -V) on the flake snapshot (no working copy at ${root})"
+              fi
             '';
         };
       });

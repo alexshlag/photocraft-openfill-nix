@@ -5,22 +5,27 @@
 # other way. These tests therefore run the built wrapper under `sh -x` and read
 # the trace: it records every export and the final exec line verbatim.
 #
-# Build first, then run:
-#   nix build
-#   ROOT/tests_flake/run.sh
-# or point at an already-built wrapper:
-#   OPENFILL_WRAPPER=/path/to/openfill-photocraft ROOT/python-unittest -m unittest discover -s tests_flake
+# Build first, then run (from the repo root):
+#   nix build && nix build .#desktop
+#   nix develop -c python -m unittest discover -s tests_flake
+#
+# Or point at already-built artifacts:
+#   OPENFILL_WRAPPER=$PWD/result/bin/openfill-photocraft \
+#   OPENFILL_DESKTOP=$PWD/result-desktop \
+#   nix develop -c python -m unittest discover -s tests_flake
 
 import os
 import re
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _artifacts import wrapper as _build_wrapper  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
-WRAPPER = Path(
-    os.environ.get("OPENFILL_WRAPPER") or str(REPO / "result" / "bin" / "openfill-photocraft")
-)
+WRAPPER = _build_wrapper()
 
 # Flags __main__.py's parser accepts; if the wrapper stops forwarding them, drag-and-drop
 # a file onto the desktop icon and --page/--no-bar silently stop working.
@@ -62,6 +67,28 @@ class WrapperTest(unittest.TestCase):
         self.assertEqual(code, 0, "--help must exit 0")
         for flag in DOCUMENTED_FLAGS:
             self.assertIn(flag, out, f"--help must document {flag}")
+
+    def test_forwards_every_argument(self) -> None:
+        # Asserting only that --help produced usage text would pass even if the
+        # wrapper dropped every argument but the first. Watch the exec line.
+        # sh -x quotes an argument containing spaces, so allow either form.
+        _, _, trace = _run(["--help", "/tmp/some image.png"])
+        self.assertRegex(
+            trace,
+            r"\x2b exec .*-m openfill_photocraft --help '?/tmp/some image\.png'?$",
+            "every argument must reach the interpreter, not just --help",
+        )
+
+    def test_honours_an_external_openfill_src(self) -> None:
+        # The repo's workflow is "patch OpenFill/openfill-photocraft-0.2.7 and
+        # run it" (path.md:10). A launcher that knows its own location passes the
+        # working copy down; the wrapper must prefer it over the frozen store copy.
+        env = {"OPENFILL_SRC": "/work/copy"}
+        _, _, trace = _run(["--help"], env=env)
+        match = re.search(r"^\x2b export PYTHONPATH='?(.*)'?$", trace, re.M)
+        self.assertIsNotNone(match)
+        self.assertIn("/work/copy", match.group(1),
+                      "OPENFILL_SRC must win over the store copy")
 
     def test_pythonpath_points_at_the_store_package(self) -> None:
         _, _, trace = _run(["--help"])
@@ -126,6 +153,14 @@ class LauncherShimTest(unittest.TestCase):
                          "launcher.sh must no longer use the retired private runtime")
         self.assertNotIn("SSL_CERT_FILE", trace,
                          "the private runtime's CA workaround must be gone")
+
+    def test_exports_the_working_copy(self) -> None:
+        # Without this the desktop/launcher path runs the frozen store snapshot
+        # and every patch under OpenFill/ silently fails to apply.
+        _, _, trace = self._trace()
+        match = re.search(r"^\x2b export OPENFILL_SRC='?(.*)'?$", trace, re.M)
+        self.assertIsNotNone(match, "launcher.sh must export OPENFILL_SRC")
+        self.assertIn("OpenFill/openfill-photocraft-0.2.7", match.group(1))
 
     def test_forwards_arguments(self) -> None:
         code, out, _ = self._trace()

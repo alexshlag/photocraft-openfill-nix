@@ -1,6 +1,6 @@
 # Tests for the local-model family recognition (ticket 02: qwen-image files were skipped
 # because classify() knew only SD1.5/SDXL/FLUX.1 Fill).
-# Run: cd <repo> && ./python/bin/python3 -s -m unittest discover -s tests_local -v
+# Run: cd <repo> && nix develop -c python -s -m unittest discover -s tests_local -v
 import json
 import struct
 import sys

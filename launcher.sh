@@ -18,8 +18,14 @@
 # The file stays because PhotoCraft.desktop invokes it by absolute path.
 DIR=$(cd "$(dirname "$0")" && pwd)
 
+# Run the package in THIS checkout, not the frozen snapshot the flake built.
+# The repo's whole workflow is patching OpenFill/openfill-photocraft-<ver> and
+# running that copy (path.md:10); without this the edit would never be seen.
+# The bare `openfill-photocraft` binary still defaults to the store copy.
+export OPENFILL_SRC="${OPENFILL_SRC:-$DIR/OpenFill/openfill-photocraft-0.2.7}"
+
 BIN="$(command -v openfill-photocraft 2>/dev/null)"
-[ -n "$BIN" ] || BIN="/etc/profiles/per-user/andrew/bin/openfill-photocraft"
+[ -n "$BIN" ] || BIN="/etc/profiles/per-user/$(id -un)/bin/openfill-photocraft"
 if [ ! -x "$BIN" ]; then
     echo "openfill-photocraft not found." >&2
     echo "Build the flake or rebuild the system:  nh os switch" >&2

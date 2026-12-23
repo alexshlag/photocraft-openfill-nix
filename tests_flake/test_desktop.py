@@ -9,16 +9,17 @@
 #   nix build .#desktop
 #   OPENFILL_DESKTOP=$PWD/result-desktop python3 -m unittest discover -s tests_flake
 
-import os
 import subprocess
+import sys
 import unittest
 from configparser import ConfigParser
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _artifacts import desktop_dir as _build_desktop  # noqa: E402
 
 # makeDesktopItem writes into <out>/share/applications/<desktopName>.desktop
-DESKTOP_DIR = Path(os.environ.get("OPENFILL_DESKTOP") or str(REPO / "result-desktop"))
+DESKTOP_DIR = _build_desktop()
 
 
 def _read_desktop() -> tuple[ConfigParser, Path]:
@@ -49,14 +50,17 @@ class DesktopEntryTest(unittest.TestCase):
         )
         self.assertIn("OpenFill", entry.get("Name", ""))
 
-    def test_launches_the_wrapper_not_the_shim(self) -> None:
+    def test_launches_the_working_copy_not_the_frozen_snapshot(self) -> None:
+        # The repo's workflow is patching OpenFill/openfill-photocraft-<ver> and
+        # running that copy (path.md:10). launcher.sh is what names the working
+        # copy (it exports OPENFILL_SRC from its own location), so the entry has
+        # to go through it; the bare wrapper would run the store snapshot and
+        # every patch would silently fail to apply.
         parser, _ = _read_desktop()
         entry = parser["Desktop Entry"]
         exec_line = entry.get("Exec", "")
-        self.assertIn("openfill-photocraft", exec_line,
-                      "the entry must run the nix wrapper directly")
-        self.assertNotIn("launcher.sh", exec_line,
-                         "launcher.sh is a compatibility shim, not the entry point")
+        self.assertIn("launcher.sh", exec_line,
+                      "the entry must go through launcher.sh, which selects the working copy")
         self.assertIn("%F", exec_line, "must accept dropped files")
 
     def test_groups_with_photocraft_windows(self) -> None:

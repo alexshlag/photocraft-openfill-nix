@@ -48,6 +48,11 @@ install scripts: the companion adds its PhotoCraft menu when it starts.
 
 ## 4. Private Python
 
+> **On NixOS, skip this section and §5.** The repo is a flake: `flake.nix` builds the
+> interpreter (CPython 3.14 with Pillow and Tk) and the `openfill-photocraft` launcher,
+> and there is no private `ROOT/python/` tree and no `SSL_CERT_FILE` workaround to apply.
+> See the NixOS section of `readme.md`. What follows is the non-Nix path.
+
 Download the newest CPython **3.12** `install_only` archive for this row from
 `https://github.com/astral-sh/python-build-standalone/releases/latest`:
 asset `cpython-3.12.*-<Python triple>-install_only.tar.gz` (never `freethreaded`). If 3.12 is
@@ -188,6 +193,11 @@ worker therefore failed; the network itself was fine (system curl → 200).
 
 **Fix:** `launcher.sh` exports `SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt` (unless already set).
 The companion and the task worker inherit it via `os.environ`. No OpenFill code changed.
+
+> **Superseded on NixOS.** `launcher.sh` no longer does this: the flake runs Nixpkgs Python,
+> whose OpenSSL is patched to the real NixOS CA path (see "Why this happens" below), so the
+> variable is not needed and exporting it would only hide a genuine CA regression. The note
+> stays as the record of why the private tree failed.
 
 **Verified:** OpenFill's own `download_file()` against the real FLUX.2-klein URL — without the var:
 fails in 0.1 s; with it: ~11 MB/s streamed. A restart of PhotoCraft via the launcher is required

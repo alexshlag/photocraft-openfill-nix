@@ -4,7 +4,7 @@ These live OUTSIDE the package on purpose: path.md rule 13 keeps the package's c
 set at exactly eight files, and the Rollback section says to ship notes outside the package.
 
 Run with the private runtime:
-    ROOT/python/bin/python3 -s -m unittest discover -s ROOT/tests_reference -v
+    nix develop -c python -s -m unittest discover -s ROOT/tests_reference -v
 """
 
 from __future__ import annotations
