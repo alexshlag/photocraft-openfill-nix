@@ -63,6 +63,34 @@
     {
       packages = forAllSystems (pkgs: {
         default = mkWrapper pkgs;
+
+        # A second launcher entry, deliberately NOT named "PhotoCraft": the plain
+        # entry from nixpkgs must keep starting plain PhotoCraft. Package
+        # share/applications is picked up by the launcher, which is where the
+        # nixpkgs photocraft entry already shows up from.
+        desktop = pkgs.makeDesktopItem {
+          name = "photocraft-openfill";
+          desktopName = "OpenFill + PhotoCraft";
+          comment = "PhotoCraft with the OpenFill companion: control channel, panel, ComfyUI bridge, model downloads";
+          # The nix wrapper directly, not launcher.sh — that file only survives
+          # for the old absolute-path invocation.
+          exec = "openfill-photocraft %F";
+          icon = "ai.storyteller.photocraft";
+          # Same application, two launch modes: sharing the WM class keeps the
+          # compositor grouping their windows instead of showing a stray icon.
+          startupWMClass = "ai.storyteller.photocraft";
+          categories = [ "Graphics" ];
+          type = "Application";
+          mimeTypes = [
+            "application/x-photocraft" "image/x-paintnet" "image/openraster"
+            "image/x-krita" "image/vnd.adobe.photoshop" "image/x-psd"
+            "image/x-psb" "image/png" "image/jpeg" "image/tiff" "image/webp"
+            "image/gif" "image/bmp" "image/x-tga" "image/x-icon"
+            "image/vnd.microsoft.icon" "image/x-portable-bitmap"
+            "image/x-portable-graymap" "image/x-portable-pixmap"
+            "image/x-portable-anymap" "image/x-exr" "image/avif"
+          ];
+        };
       });
 
       # Development: the same interpreter, but PYTHONPATH on the working copy so an
