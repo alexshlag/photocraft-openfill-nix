@@ -5,3 +5,5 @@ python/
 # Bytecode caches
 __pycache__/
 *.py[cod]
+# Nix build symlink
+result

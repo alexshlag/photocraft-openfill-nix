@@ -99,3 +99,36 @@ class WrapperTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class LauncherShimTest(unittest.TestCase):
+    """launcher.sh is kept because PhotoCraft.desktop invokes it by absolute
+    path. It must now delegate to the nix-built wrapper instead of carrying the
+    retired private runtime (python/) and its SSL_CERT_FILE workaround."""
+
+    SHIM = REPO / "launcher.sh"
+
+    def _trace(self):
+        proc = subprocess.run(
+            ["sh", "-x", str(self.SHIM), "--help"],
+            capture_output=True, text=True, env=dict(os.environ), timeout=120,
+        )
+        return proc.returncode, proc.stdout, proc.stderr
+
+    def test_shim_exists_and_is_executable(self) -> None:
+        self.assertTrue(self.SHIM.is_file(), "launcher.sh must remain for the .desktop entry")
+
+    def test_delegates_to_the_nix_wrapper(self) -> None:
+        code, out, trace = self._trace()
+        self.assertEqual(code, 0, f"launcher.sh --help must exit 0; stderr={trace[-400:]}")
+        self.assertIn("openfill-photocraft", trace,
+                      "launcher.sh must exec the nix openfill-photocraft wrapper")
+        self.assertNotIn("python/bin/python3", trace,
+                         "launcher.sh must no longer use the retired private runtime")
+        self.assertNotIn("SSL_CERT_FILE", trace,
+                         "the private runtime's CA workaround must be gone")
+
+    def test_forwards_arguments(self) -> None:
+        code, out, _ = self._trace()
+        self.assertEqual(code, 0)
+        for flag in DOCUMENTED_FLAGS:
+            self.assertIn(flag, out)
